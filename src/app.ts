@@ -9,6 +9,7 @@ dotenv.config();
 import navItemRoutes from './app/modules/nav-items/nav-item.route';
 import { AuthRoutes } from './app/modules/auth/auth.routes';
 import UserRoutes from './app/modules/user/user.routes';
+import AdminRoutes from './app/modules/admin/admin.routes';
 import NotepadRoutes from './app/modules/notepad/notepad.route';
 import SkillRouter from './app/modules/skills/skill.routes';
 import JobApplicationRouter from './app/modules/job-tracker/jobtracker.routes';
@@ -21,6 +22,13 @@ import DutyTimeRoutes from './app/modules/dutyTime/dutyTime.routes';
 import MrDoczROutes from './app/modules/mrdocz/mrdocz.routes';
 import MrWebzRoutes from './app/modules/mrwebz/mrdocz.routes';
 import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
+import {
+  authenticateToken,
+  enforceUserOwnership,
+  protectUserRouter,
+  requireAdmin,
+  requireApproved,
+} from './app/middleware/authMiddleware';
 
 const app: Application = express();
 
@@ -42,22 +50,31 @@ app.use(
 app.use(cookieParser());
 app.use(express.json());
 
-// Existing routes
-app.use('/api/v1/nav-items', navItemRoutes);
+const protectedUserScope = [
+  authenticateToken,
+  requireApproved,
+  enforceUserOwnership,
+];
+
+// Auth & User routes
 app.use('/api/v2/user', AuthRoutes);
 app.use('/api/v2/user', UserRoutes);
-app.use('/api/v3/plan', PlanRoutes);
-app.use('/api/v4/notepad', NotepadRoutes);
-app.use('/api/v5/skills', SkillRouter);
-app.use('/api/v6/jobs', JobApplicationRouter);
-app.use('/api/v7/bookmarks', BookmarkRouter);
-app.use('/api/v8/events', DateEventRouter);
-app.use('/api/v9/experience', ExperienceRouter);
-app.use('/api/v10/project', ProjectRouter);
-app.use('/api/v11/office', DutyTimeRoutes);
-app.use('/api/v12/docs', MrDoczROutes);
-app.use('/api/v13/webs', MrWebzRoutes);
-app.use('/api/v14/taka', MyPurchases);
+app.use('/api/v2/admin', AdminRoutes);
+
+// Protected user-scoped feature routes
+app.use('/api/v1/nav-items', ...protectedUserScope, protectUserRouter(navItemRoutes));
+app.use('/api/v3/plan', ...protectedUserScope, protectUserRouter(PlanRoutes));
+app.use('/api/v4/notepad', ...protectedUserScope, protectUserRouter(NotepadRoutes));
+app.use('/api/v5/skills', ...protectedUserScope, protectUserRouter(SkillRouter));
+app.use('/api/v6/jobs', ...protectedUserScope, protectUserRouter(JobApplicationRouter));
+app.use('/api/v7/bookmarks', ...protectedUserScope, protectUserRouter(BookmarkRouter));
+app.use('/api/v8/events', ...protectedUserScope, protectUserRouter(DateEventRouter));
+app.use('/api/v9/experience', ...protectedUserScope, protectUserRouter(ExperienceRouter));
+app.use('/api/v10/project', ...protectedUserScope, protectUserRouter(ProjectRouter));
+app.use('/api/v11/office', authenticateToken, requireAdmin, DutyTimeRoutes);
+app.use('/api/v12/docs', ...protectedUserScope, protectUserRouter(MrDoczROutes));
+app.use('/api/v13/webs', ...protectedUserScope, protectUserRouter(MrWebzRoutes));
+app.use('/api/v14/taka', ...protectedUserScope, protectUserRouter(MyPurchases));
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

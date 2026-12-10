@@ -6,7 +6,7 @@ import { ISkill } from '../skills/skills.interface';
 export const getUserByID = async (
   id: Types.ObjectId,
 ): Promise<IUser | null> => {
-  return await User.findOne({ _id: id });
+  return await User.findOne({ _id: id }).select('-password');
 };
 
 export const deleteUserByID = async (

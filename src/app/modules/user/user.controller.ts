@@ -66,7 +66,16 @@ export const updateUserByIDController = async (
 ): Promise<any> => {
   try {
     const { id } = req.params;
-    const updatedUser = await updateUserByID(new Types.ObjectId(id), req.body);
+    const {
+      role: _role,
+      status: _status,
+      tokenVersion: _tokenVersion,
+      approvedAt: _approvedAt,
+      approvedBy: _approvedBy,
+      rejectedAt: _rejectedAt,
+      ...safeBody
+    } = req.body || {};
+    const updatedUser = await updateUserByID(new Types.ObjectId(id), safeBody);
 
     if (!updatedUser) {
       return res.status(404).json({

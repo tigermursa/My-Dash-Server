@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, Response, NextFunction } from 'express';
 import {
   getUserByIDController,
   deleteUserByIDController,
@@ -6,16 +6,65 @@ import {
   toggleUserDeleteStatusController,
   getDeletedUsersController,
 } from './user.controller';
-import { authenticateToken } from '../../middleware/authMiddleware';
+import {
+  AuthenticatedRequest,
+  authenticateToken,
+  requireAdmin,
+} from '../../middleware/authMiddleware';
 
 const UserRoutes = Router();
 
-UserRoutes.get('/get-user/:id', authenticateToken, getUserByIDController);
-UserRoutes.delete('/delete-user/:id', deleteUserByIDController);
-UserRoutes.put('/update-user/:id', updateUserByIDController);
-UserRoutes.patch('/user/:id/toggle-delete', toggleUserDeleteStatusController);
-UserRoutes.get('/users/deleted', getDeletedUsersController);
+const requireSelfOrAdmin = (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction,
+): void => {
+  const authUser = req.user;
+  if (!authUser) {
+    res.status(401).json({ success: false, message: 'Unauthorized' });
+    return;
+  }
+  if (authUser.role !== 'admin' && authUser._id.toString() !== req.params.id) {
+    res.status(403).json({
+      success: false,
+      message: 'Forbidden: Cannot access another user profile.',
+    });
+    return;
+  }
+  next();
+};
+
+UserRoutes.get(
+  '/get-user/:id',
+  authenticateToken,
+  requireSelfOrAdmin,
+  getUserByIDController,
+);
+
+// Admin-only user management routes
+UserRoutes.delete(
+  '/delete-user/:id',
+  authenticateToken,
+  requireAdmin,
+  deleteUserByIDController,
+);
+UserRoutes.put(
+  '/update-user/:id',
+  authenticateToken,
+  requireAdmin,
+  updateUserByIDController,
+);
+UserRoutes.patch(
+  '/user/:id/toggle-delete',
+  authenticateToken,
+  requireAdmin,
+  toggleUserDeleteStatusController,
+);
+UserRoutes.get(
+  '/users/deleted',
+  authenticateToken,
+  requireAdmin,
+  getDeletedUsersController,
+);
 
 export default UserRoutes;
-
-//, authenticateToken

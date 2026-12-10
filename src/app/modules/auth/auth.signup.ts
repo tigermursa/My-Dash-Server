@@ -1,22 +1,11 @@
 import { RequestHandler } from 'express';
-
 import { CustomError } from '../../Error/CustomError';
 import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import ms from 'ms';
 import { validateUser } from './auth.zodValidation';
 import { AuthService } from './auth.services';
-
-import { IUser } from '../user/user.interface';
-import { NavItem } from '../nav-items/nav-item.modal';
-
-import { generateDefaultNavItems } from '../../data/defaultNavItems';
-import NotepadModel from '../notepad/notepad.model';
-import TasksModel from '../plan/plan.model';
-import {
-  defaultContentIdea,
-  defaultContentNotePad,
-} from '../../data/defaultNotepadData';
+import { provisionUserDefaults } from './auth.bootstrap';
 
 export const signup: RequestHandler = async (req, res, next) => {
   try {
@@ -26,42 +15,33 @@ export const signup: RequestHandler = async (req, res, next) => {
       throw new CustomError(errorMsg, 400);
     }
     const { email, password, username } = parsed.data;
+    const normalizedEmail = email.trim().toLowerCase();
 
-    const existingUser = await AuthService.findUserByEmail(email);
+    const existingUser = await AuthService.findUserByEmail(normalizedEmail);
     if (existingUser) throw new CustomError('User already exists', 409);
 
     const hashedPassword = bcryptjs.hashSync(password, 10);
+
+    // Public registration always assigns 'user' role and 'pending' status
     const newUser = await AuthService.createUser({
-      email,
+      email: normalizedEmail,
       password: hashedPassword,
-      username,
+      username: username?.trim() || normalizedEmail.split('@')[0],
+      role: 'user',
+      status: 'pending',
+      tokenVersion: 0,
     });
 
-    // Generate default nav items for the user
-    const defaultNavItems = generateDefaultNavItems(newUser._id);
-    await NavItem.insertMany(defaultNavItems);
-
-    // Create default Notepad for user using the imported HTML content
-    await NotepadModel.create({
-      userId: newUser._id,
-      contentNotePad: defaultContentNotePad,
-      contentIdea: defaultContentIdea,
-    });
-    // Create an empty TasksModel document for the new user
-
-    await TasksModel.create([
-      {
-        userID: newUser._id,
-        tasks: [],
-      },
-    ]);
+    await provisionUserDefaults(newUser._id.toString());
 
     if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET is not defined');
 
     const expiresIn = process.env.JWT_EXPIRES_IN || '30d';
-    const token = jwt.sign({ id: newUser._id }, process.env.JWT_SECRET, {
-      expiresIn,
-    });
+    const token = jwt.sign(
+      { id: newUser._id, tokenVersion: newUser.tokenVersion ?? 0 },
+      process.env.JWT_SECRET,
+      { expiresIn },
+    );
     const maxAge: number = (ms as unknown as (value: string) => number)(
       expiresIn,
     );
@@ -78,6 +58,8 @@ export const signup: RequestHandler = async (req, res, next) => {
       _id: newUser._id,
       username: newUser.username,
       email: newUser.email,
+      role: newUser.role,
+      status: newUser.status,
     });
   } catch (error) {
     next(error);
