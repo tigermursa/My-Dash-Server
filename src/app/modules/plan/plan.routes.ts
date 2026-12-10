@@ -6,6 +6,7 @@ import {
   deleteTaskHandler,
   getTasksHandler,
   updateTaskTextHandler,
+  reorderTasksHandler,
 } from './plan.controller';
 import { authenticateToken } from '../../middleware/authMiddleware';
 
@@ -15,6 +16,7 @@ PlanRoutes.post('/create', createTaskHandler);
 PlanRoutes.patch('/tasks/important', toggleTaskFieldHandler('important'));
 PlanRoutes.patch('/tasks/completed', toggleTaskFieldHandler('isCompleted'));
 PlanRoutes.patch('/tasks/text', updateTaskTextHandler);
+PlanRoutes.patch('/tasks/reorder', reorderTasksHandler);
 PlanRoutes.delete('/tasks/delete', deleteTaskHandler);
 PlanRoutes.get('/tasks/:userID', authenticateToken, getTasksHandler);
 

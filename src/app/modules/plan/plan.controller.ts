@@ -5,6 +5,7 @@ import {
   removeTask,
   getTasks,
   updateTaskText,
+  reorderTasks,
 } from './plan.service';
 import { ServiceResponse } from '../../types/plan';
 import { determineStatusCode } from '../../Error/handleError';
@@ -112,13 +113,34 @@ export const updateTaskTextHandler: RequestHandler = async (req, res) => {
   }
 
   const newText = req.body.text;
+  const newDescription = req.body.description;
 
-  // Call the service to update the task text.
+  // Call the service to update the task text and optional description.
   const result = await updateTaskText(
     req.body.userID,
     req.body.taskId,
     newText,
+    newDescription,
   );
   result.message = 'Task text updated successfully';
+  handleControllerResponse(res, result);
+};
+
+export const reorderTasksHandler: RequestHandler = async (req, res) => {
+  const paramError = validateRequestParams(req, ['userID', 'orderedIds']);
+  if (paramError) {
+    res.status(400).json({ success: false, error: paramError });
+    return;
+  }
+
+  if (!Array.isArray(req.body.orderedIds)) {
+    res
+      .status(400)
+      .json({ success: false, error: 'orderedIds must be an array' });
+    return;
+  }
+
+  const result = await reorderTasks(req.body.userID, req.body.orderedIds);
+  result.message = 'Tasks reordered successfully';
   handleControllerResponse(res, result);
 };

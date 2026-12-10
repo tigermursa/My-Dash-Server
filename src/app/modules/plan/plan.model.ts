@@ -4,8 +4,11 @@ export interface AllTasksDocument extends Document {
   _id: mongoose.Types.ObjectId;
   title: 'todo' | 'week' | 'month' | 'year';
   text: string;
+  description?: string;
   important: boolean;
   isCompleted: boolean;
+  createdAt?: Date;
+  order?: number;
 }
 
 export interface TasksDocument extends Document {
@@ -20,8 +23,11 @@ const AllTasksSchema = new Schema<AllTasksDocument>({
     required: true,
   },
   text: { type: String, required: true },
+  description: { type: String, default: '' },
   important: { type: Boolean, default: false },
   isCompleted: { type: Boolean, default: false },
+  createdAt: { type: Date, default: Date.now },
+  order: { type: Number, default: 0 },
 });
 
 const TasksSchema = new Schema<TasksDocument>({

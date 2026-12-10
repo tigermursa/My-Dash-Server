@@ -15,25 +15,31 @@ const getUserTasks = async (userID: string) => {
 const formatTaskResponse = (task: TasksDocument['tasks'][0]): TaskResponse => ({
   id: task._id.toString(),
   text: task.text,
+  description: task.description || '',
   title: task.title,
   important: task.important,
   isCompleted: task.isCompleted,
+  createdAt: task.createdAt || task._id.getTimestamp(),
+  order: task.order ?? 0,
 });
 
 export const createTask = async (
   userID: string,
   taskData: Omit<TasksDocument['tasks'][0], '_id'>,
-): Promise<ServiceResponse<TasksDocument['tasks'][0]>> => {
+): Promise<ServiceResponse<TaskResponse>> => {
   try {
     const userTasks = await getUserTasks(userID);
     const newTask = userTasks.tasks.create({
       ...taskData,
+      description: taskData.description || '',
+      createdAt: taskData.createdAt || new Date(),
+      order: userTasks.tasks.length,
       _id: new mongoose.Types.ObjectId(),
     });
 
     userTasks.tasks.push(newTask);
     await userTasks.save();
-    return { success: true, data: newTask };
+    return { success: true, data: formatTaskResponse(newTask) };
   } catch (error) {
     return handleServiceError(error);
   }
@@ -105,8 +111,48 @@ export const updateTaskText = async (
   userID: string,
   taskId: string,
   newText: string,
+  newDescription?: string,
 ): Promise<ServiceResponse<TaskResponse>> => {
   return modifyTask(userID, taskId, (task) => {
     task.text = newText;
+    if (newDescription !== undefined) {
+      task.description = newDescription;
+    }
   });
+};
+
+export const reorderTasks = async (
+  userID: string,
+  orderedIds: string[],
+): Promise<ServiceResponse<TaskResponse[]>> => {
+  try {
+    const userTasks = await TasksModel.findOne({ userID });
+    if (!userTasks) return { success: false, error: 'User not found' };
+
+    const orderMap = new Map<string, number>();
+    orderedIds.forEach((id, index) => orderMap.set(id, index));
+
+    userTasks.tasks.forEach((task) => {
+      const idx = orderMap.get(task._id.toString());
+      if (idx !== undefined) {
+        task.order = idx;
+      }
+    });
+
+    userTasks.tasks.sort((a, b) => {
+      const orderA = orderMap.get(a._id.toString());
+      const orderB = orderMap.get(b._id.toString());
+      if (orderA !== undefined && orderB !== undefined) {
+        return orderA - orderB;
+      }
+      if (orderA !== undefined) return -1;
+      if (orderB !== undefined) return 1;
+      return (a.order ?? 0) - (b.order ?? 0);
+    });
+
+    await userTasks.save();
+    return { success: true, data: userTasks.tasks.map(formatTaskResponse) };
+  } catch (error) {
+    return handleServiceError(error);
+  }
 };
