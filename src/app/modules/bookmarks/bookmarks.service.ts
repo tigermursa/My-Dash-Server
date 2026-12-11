@@ -14,7 +14,7 @@ export const createBookmark = async (
 
 export const getAllBookmarks = async (userId: string): Promise<IBookmark[]> => {
   try {
-    return await Bookmark.find({ userId }).exec();
+    return await Bookmark.find({ userId }).sort({ createdAt: -1 }).exec();
   } catch (error) {
     throw new Error('Failed to fetch bookmarks');
   }
@@ -31,6 +31,7 @@ export const updateBookmark = async (
       updateData,
       {
         new: true,
+        runValidators: true,
       },
     ).exec();
   } catch (error) {

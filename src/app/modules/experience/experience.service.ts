@@ -22,6 +22,17 @@ export const getAllExperiences = async (
   }
 };
 
+export const getExperienceById = async (
+  userId: string,
+  experienceId: string,
+): Promise<IExperience | null> => {
+  try {
+    return await Experience.findOne({ _id: experienceId, userId }).exec();
+  } catch (error) {
+    return null;
+  }
+};
+
 export const updateExperience = async (
   userId: string,
   experienceId: string,

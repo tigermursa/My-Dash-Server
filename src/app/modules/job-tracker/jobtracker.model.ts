@@ -18,7 +18,6 @@ const JobApplicationSchema: Schema = new Schema(
     },
     skills: {
       type: String,
-      required: true,
     },
     location: {
       type: String,
@@ -36,7 +35,6 @@ const JobApplicationSchema: Schema = new Schema(
     },
     salary: {
       type: String,
-      required: true, // Optional field
     },
     interest: {
       type: Number,
@@ -50,7 +48,7 @@ const JobApplicationSchema: Schema = new Schema(
     },
     easyApply: {
       type: Boolean,
-      required: true,
+      default: false,
     },
     appliedDate: {
       type: String, // ISO Date as string

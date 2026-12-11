@@ -20,13 +20,13 @@ export interface IJobApplication extends Document {
   userId: string;
   company: string;
   position: string;
-  skills: string;
+  skills?: string;
   location: string;
   type: EmploymentType;
   status: ApplicationStatus;
-  salary: string;
+  salary?: string;
   interest: InterestLevel;
   source: ApplicationSource;
-  easyApply: boolean;
+  easyApply?: boolean;
   appliedDate: string;
 }

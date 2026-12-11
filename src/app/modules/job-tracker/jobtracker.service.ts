@@ -23,6 +23,7 @@ export const getAllJobApplications = async (
   try {
     const total = await JobApplication.countDocuments({ userId }).exec();
     const jobApplications = await JobApplication.find({ userId })
+      .sort({ appliedDate: -1, createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .exec();
@@ -48,7 +49,7 @@ export const updateJobApplication = async (
     const updatedJobApplication = await JobApplication.findOneAndUpdate(
       { _id: jobId, userId }, // Ensure the job belongs to the user
       updateData,
-      { new: true }, // Return the updated document
+      { new: true, runValidators: true }, // Return the updated document
     ).exec();
 
     if (!updatedJobApplication) {

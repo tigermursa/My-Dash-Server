@@ -7,6 +7,38 @@ import mongoose from 'mongoose';
 const isValidObjectId = (id: string): boolean =>
   mongoose.Types.ObjectId.isValid(id);
 
+const STATUSES = ['pending', 'interview', 'rejected', 'no_response', 'offer'];
+const TYPES = ['remote', 'onsite', 'hybrid'];
+const SOURCES = ['LinkedIn', 'Company Website', 'Indeed', 'Referral', 'Other'];
+
+/** Returns an error message, or null when valid. Partial=true for updates. */
+const validateJobData = (
+  data: Record<string, unknown>,
+  partial: boolean,
+): string | null => {
+  const required = partial
+    ? []
+    : ['company', 'position', 'location', 'type', 'status', 'interest', 'source', 'appliedDate'];
+  for (const f of required) if (!data[f]) return `${f} is required`;
+  if (data.status !== undefined && !STATUSES.includes(data.status as string))
+    return 'Invalid status';
+  if (data.type !== undefined && !TYPES.includes(data.type as string))
+    return 'Invalid type';
+  if (data.source !== undefined && !SOURCES.includes(data.source as string))
+    return 'Invalid source';
+  if (
+    data.interest !== undefined &&
+    ![1, 2, 3, 4, 5].includes(Number(data.interest))
+  )
+    return 'Interest must be between 1 and 5';
+  if (
+    data.appliedDate !== undefined &&
+    Number.isNaN(Date.parse(data.appliedDate as string))
+  )
+    return 'Invalid appliedDate';
+  return null;
+};
+
 export const getAllJobApplications = async (
   req: Request,
   res: Response,
@@ -51,13 +83,13 @@ export const createJobApplication = async (
 ): Promise<void> => {
   try {
     const jobData = req.body;
-    if (
-      !jobData.userId ||
-      !jobData.company ||
-      !jobData.position ||
-      !jobData.status
-    ) {
-      res.status(400).json({ message: 'All fields are required' });
+    if (!jobData.userId) {
+      res.status(400).json({ message: 'User ID is required' });
+      return;
+    }
+    const validationError = validateJobData(jobData, false);
+    if (validationError) {
+      res.status(400).json({ message: validationError });
       return;
     }
 
@@ -108,6 +140,12 @@ export const updateJobApplication = async (
 
     if (!mongoose.Types.ObjectId.isValid(jobId)) {
       res.status(400).json({ message: 'Invalid Job Application ID format' });
+      return;
+    }
+
+    const validationError = validateJobData(updateData, true);
+    if (validationError) {
+      res.status(400).json({ message: validationError });
       return;
     }
 
@@ -171,7 +209,7 @@ export const deleteJobApplication = async (
       return;
     }
 
-    res.status(200).json({ message: 'Job application deleted successfully' });
+    res.status(200).json({ message: 'Job application deleted successfully', success: true });
   } catch (error) {
     res.status(500).json({
       message:

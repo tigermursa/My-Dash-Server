@@ -22,6 +22,7 @@ import DutyTimeRoutes from './app/modules/dutyTime/dutyTime.routes';
 import MrDoczROutes from './app/modules/mrdocz/mrdocz.routes';
 import MrWebzRoutes from './app/modules/mrwebz/mrdocz.routes';
 import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
+import IdeaRouter from './app/modules/ideas/ideas.route';
 import {
   authenticateToken,
   enforceUserOwnership,
@@ -75,6 +76,7 @@ app.use('/api/v11/office', authenticateToken, requireAdmin, DutyTimeRoutes);
 app.use('/api/v12/docs', ...protectedUserScope, protectUserRouter(MrDoczROutes));
 app.use('/api/v13/webs', ...protectedUserScope, protectUserRouter(MrWebzRoutes));
 app.use('/api/v14/taka', ...protectedUserScope, protectUserRouter(MyPurchases));
+app.use('/api/v15/ideas', ...protectedUserScope, protectUserRouter(IdeaRouter));
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

@@ -29,7 +29,7 @@ export const updateProject = async (
     return await Project.findOneAndUpdate(
       { _id: projectId, userId },
       updateData,
-      { new: true },
+      { new: true, runValidators: true },
     ).exec();
   } catch (error) {
     throw new Error('Failed to update project');
