@@ -24,6 +24,12 @@ import MrWebzRoutes from './app/modules/mrwebz/mrdocz.routes';
 import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
 import IdeaRouter from './app/modules/ideas/ideas.route';
 import {
+  CORS_ORIGINS,
+  csrfOriginGuard,
+  rejectOperatorKeys,
+  securityHeaders,
+} from './app/middleware/securityMiddleware';
+import {
   authenticateToken,
   enforceUserOwnership,
   protectUserRouter,
@@ -33,23 +39,24 @@ import {
 
 const app: Application = express();
 
+// Single reverse-proxy hop (Vercel) so req.ip / secure detection are correct
+app.set('trust proxy', 1);
+
 // Middleware for logging
-app.use(morgan('dev'));
+app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+app.use(securityHeaders);
 app.use(
   cors({
-    origin: [
-      'https://my-dash-ten.vercel.app',
-      'https://my-duty.vercel.app',
-      'https://mrdocz.vercel.app',
-      'https://mrwebz.vercel.app',
-      'http://localhost:5173',
-    ],
+    origin: CORS_ORIGINS,
     credentials: true,
   }),
 );
 
 app.use(cookieParser());
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
+
+// CSRF origin check + NoSQL operator-key rejection for all API traffic
+app.use('/api', csrfOriginGuard, rejectOperatorKeys);
 
 const protectedUserScope = [
   authenticateToken,
@@ -87,9 +94,13 @@ app.get('/', (_req: Request, res: Response) => {
 // Global error handling middleware
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
-  res.status(err.status || 500).json({
+  // CustomError sets `statusCode`; older code read only `status` (→ all 500s)
+  const status = err.statusCode || err.status || 500;
+  res.status(status).json({
     success: false,
-    message: err.message || 'Internal Server Error',
+    // Never leak internal error details (DB/parser messages) on 5xx
+    message:
+      status >= 500 ? 'Internal Server Error' : err.message || 'Request failed',
   });
 });
 

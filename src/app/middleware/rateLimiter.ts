@@ -12,16 +12,19 @@ export function createRateLimiter(options: {
   windowMs: number;
   maxRequests: number;
   message?: string;
+  keyFn?: (req: Request) => string;
 }) {
   const store = new Map<string, RateLimitEntry>();
   const {
     windowMs,
     maxRequests,
     message = 'Too many requests. Please try again later.',
+    keyFn,
   } = options;
 
   return (req: Request, res: Response, next: NextFunction): void => {
-    const key = req.ip || req.socket.remoteAddress || 'unknown';
+    const key =
+      keyFn?.(req) || req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
     const existing = store.get(key);
 

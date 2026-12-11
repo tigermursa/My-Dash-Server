@@ -1,6 +1,6 @@
 import express from 'express';
 import { signup } from './auth.signup';
-import { signin } from './auth.signin';
+import { signin, demoSignin } from './auth.signin';
 import { signout } from './auth.signout';
 import { createRateLimiter } from '../../middleware/rateLimiter';
 import {
@@ -19,11 +19,27 @@ const authRateLimiter = createRateLimiter({
 // Signup route
 router.post('/signup', authRateLimiter, signup);
 
-// Login route
-router.post('/signin', authRateLimiter, signin);
+// Login route (IP + account rate limited)
+const signinRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 15,
+  message: 'Too many sign-in attempts. Please try again later.',
+  keyFn: (req) => {
+    const email =
+      typeof req.body?.email === 'string'
+        ? req.body.email.trim().toLowerCase()
+        : '';
+    return `${req.ip || 'unknown'}:${email}`;
+  },
+});
+
+router.post('/signin', signinRateLimiter, signin);
+
+// Public demo login (credentials stay server-side)
+router.post('/demo-login', authRateLimiter, demoSignin);
 
 // Logout route
-router.post('/signout', signout);
+router.post('/signout', authenticateToken, signout);
 
 // Current authenticated user (allows pending/rejected to check live status)
 router.get('/me', authenticateToken, (req: AuthenticatedRequest, res) => {

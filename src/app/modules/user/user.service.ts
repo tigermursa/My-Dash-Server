@@ -22,7 +22,7 @@ export const updateUserByID = async (
   return await User.findOneAndUpdate({ _id: id }, updateData, {
     new: true,
     runValidators: true,
-  });
+  }).select('-password');
 };
 
 export const toggleUserDeleteStatus = async (
@@ -37,7 +37,7 @@ export const toggleUserDeleteStatus = async (
 };
 
 export const getDeletedUsers = async (): Promise<IUser[]> => {
-  return await User.find({ isDeleted: true });
+  return await User.find({ isDeleted: true }).select('-password');
 };
 
 export function getAllSkills(userID: any) {

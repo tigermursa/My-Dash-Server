@@ -18,14 +18,14 @@ export async function createUser(userData: Partial<IUser>): Promise<IUser> {
 
 export const verifyToken = (token: string) =>
   new Promise((resolve, reject) => {
-    jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'default_secret',
-      (err, decoded) => {
-        if (err) return reject(new Error('Invalid or expired token'));
-        resolve(decoded);
-      },
-    );
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      return reject(new Error('JWT_SECRET is not configured'));
+    }
+    jwt.verify(token, secret, { algorithms: ['HS256'] }, (err, decoded) => {
+      if (err) return reject(new Error('Invalid or expired token'));
+      resolve(decoded);
+    });
   });
 
 export const AuthService = {

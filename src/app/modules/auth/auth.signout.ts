@@ -1,11 +1,18 @@
-import { Request, Response, NextFunction } from 'express';
+import { Response, NextFunction } from 'express';
+import { AuthenticatedRequest } from '../../middleware/authMiddleware';
 
 export async function signout(
-  req: Request,
+  req: AuthenticatedRequest,
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   try {
+    // Revoke all outstanding tokens for this user (tokenVersion check in
+    // authenticateToken) so a copied/stolen token dies on logout too.
+    if (req.user) {
+      req.user.tokenVersion = (req.user.tokenVersion ?? 0) + 1;
+      await req.user.save();
+    }
     res.clearCookie('access_token', {
       httpOnly: true,
       secure: true,

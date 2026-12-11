@@ -51,6 +51,7 @@ Feature modules live in `src/app/modules/<name>/` (backend) with `*.route(s).ts`
 - **Response shapes differ per module** (5 families, details in BACKEND_API_REFERENCE). Never assume `{success,data}` everywhere.
 - **Backend error-status bug**: inline error handler in `src/app.ts` reads `err.status`, but `CustomError` sets `statusCode` → most auth errors surface as 500. `src/app/middleware/errorHandler.ts` is unused.
 - **`mrdocz`/`mrwebz`/`mypurchases`/`dutyTime` have no consumer in `../my-dash`** — they serve sister apps (CORS allowlist). Their data is **not user-scoped**.
+- Security hardening lives in `docs/SECURITY_AUDIT.md` (headers/CSRF/operator-key guards in `src/app/middleware/securityMiddleware.ts`, mounted in `app.ts` before routes — do not remove; `verifyToken` must never fall back to a default secret; signout bumps `tokenVersion`).
 - Frontend base URL is the single env var `VITE_BASE_URL` (must already include host; lib files append `/api/vN/...`). Backend env names only are listed in PROJECT_CONTEXT — never commit secret values.
 - Known dead code is catalogued in the reference docs (e.g. frontend `PageHandler`, `contexts/AuthProvider.tsx`; backend `dutyTime/scheduler.ts`, `dailyNotifier.ts`). Don't build on it without checking.
 

@@ -92,7 +92,7 @@ export async function bootstrapAuth(): Promise<void> {
   const demoEmail = (process.env.DEMO_EMAIL || 'test-dash@gmail.com')
     .trim()
     .toLowerCase();
-  const demoPassword = process.env.DEMO_PASSWORD || 'test@A123';
+  const demoPassword = process.env.DEMO_PASSWORD; // no hardcoded fallback — demo is only provisioned when configured
 
   if (demoEmail && demoPassword) {
     const existingDemo = await User.findOne({ email: demoEmail });

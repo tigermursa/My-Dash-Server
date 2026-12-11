@@ -1,0 +1,97 @@
+import { NextFunction, Request, Response } from 'express';
+
+export const CORS_ORIGINS = [
+  'https://my-dash-ten.vercel.app',
+  'https://my-duty.vercel.app',
+  'https://mrdocz.vercel.app',
+  'https://mrwebz.vercel.app',
+  'http://localhost:5173',
+];
+
+/**
+ * Baseline security headers for API responses (no helmet dependency).
+ * CSP allows no scripts; inline style kept only for the static status page.
+ */
+export const securityHeaders = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader(
+    'Permissions-Policy',
+    'camera=(), microphone=(), geolocation=()',
+  );
+  res.setHeader(
+    'Content-Security-Policy',
+    "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
+  );
+  if (process.env.NODE_ENV === 'production') {
+    res.setHeader(
+      'Strict-Transport-Security',
+      'max-age=31536000; includeSubDomains',
+    );
+  }
+  next();
+};
+
+/**
+ * CSRF defense-in-depth for cookie-authenticated APIs: state-changing
+ * requests carrying an Origin header must come from a trusted ORIGINs list.
+ * Requests without an Origin (curl/native apps) are unaffected; the JSON-only
+ * API + CORS allowlist already block classic cross-site form posts.
+ */
+export const csrfOriginGuard = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+    next();
+    return;
+  }
+  const origin = req.headers.origin;
+  if (origin && !CORS_ORIGINS.includes(origin)) {
+    res.status(403).json({ message: 'Forbidden: Untrusted origin.' });
+    return;
+  }
+  next();
+};
+
+const hasOperatorKey = (value: unknown): boolean => {
+  if (Array.isArray(value)) return value.some(hasOperatorKey);
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>).some(
+      ([key, v]) => key.startsWith('$') || key.includes('.') || hasOperatorKey(v),
+    );
+  }
+  return false;
+};
+
+/**
+ * Rejects MongoDB operator / dotted-path keys anywhere in the request body
+ * (e.g. {"$set": {...}}, {"a.b": 1}) and nested objects in the query string
+ * (e.g. ?email[$ne]=x). Legitimate API payloads never use such keys.
+ */
+export const rejectOperatorKeys = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  if (req.body && typeof req.body === 'object' && hasOperatorKey(req.body)) {
+    res.status(400).json({ message: 'Invalid request body.' });
+    return;
+  }
+  const queryValues = Object.values(req.query);
+  if (
+    queryValues.some(
+      (v) => v !== null && typeof v === 'object' && !Array.isArray(v),
+    )
+  ) {
+    res.status(400).json({ message: 'Invalid query parameters.' });
+    return;
+  }
+  next();
+};

@@ -45,8 +45,11 @@ export const getAllJobApplications = async (
 ): Promise<void> => {
   try {
     const { userID } = req.params;
-    const page = parseInt(req.query.page as string) || 1;
-    const limit = parseInt(req.query.limit as string) || 10; //!limit
+    const page = Math.max(1, parseInt(req.query.page as string) || 1);
+    const limit = Math.min(
+      1000,
+      Math.max(1, parseInt(req.query.limit as string) || 10),
+    );
 
     if (!userID) {
       res.status(400).json({ message: 'User ID is required' });
