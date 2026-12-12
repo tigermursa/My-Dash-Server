@@ -42,10 +42,17 @@ export const LEGACY_HREF_MAP: Record<string, string> = {
   '/page-12': '/bookmarks',
   '/page-13': '/dates',
   '/page-14': '/ideas',
-  '/page-15': '/help',
+  '/page-15': '/about',
+  '/help': '/about',
 };
 
 export const migrateLegacyHrefs = async (userId: string): Promise<void> => {
+  // Help → About: rename the label first (only when still the default
+  // "Help" on the old /help row), then href mapping below moves it.
+  await NavItem.updateMany(
+    { userId, href: '/help', name: 'Help' },
+    { $set: { name: 'About', icon: 'mdi:information-outline' } },
+  ).exec();
   await Promise.all(
     Object.entries(LEGACY_HREF_MAP).map(([oldHref, newHref]) =>
       NavItem.updateMany(

@@ -89,6 +89,7 @@ export const updateUserByIDController = async (
       approvedAt: _approvedAt,
       approvedBy: _approvedBy,
       rejectedAt: _rejectedAt,
+      password: _password, // never mass-assign credentials (plaintext risk)
       ...safeBody
     } = req.body || {};
     const updatedUser = await updateUserByID(new Types.ObjectId(id), safeBody);

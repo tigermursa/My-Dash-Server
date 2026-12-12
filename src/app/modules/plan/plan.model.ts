@@ -31,7 +31,7 @@ const AllTasksSchema = new Schema<AllTasksDocument>({
 });
 
 const TasksSchema = new Schema<TasksDocument>({
-  userID: { type: String, required: true },
+  userID: { type: String, required: true, index: true },
   tasks: { type: [AllTasksSchema], required: true },
 });
 

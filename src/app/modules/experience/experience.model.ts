@@ -3,7 +3,7 @@ import { IExperience } from './experience.interface';
 
 const ExperienceSchema: Schema = new Schema(
   {
-    userId: { type: String, required: true },
+    userId: { type: String, required: true, index: true },
     companyName: { type: String, required: true },
     position: { type: String, required: true },
     startDate: { type: String, required: true },

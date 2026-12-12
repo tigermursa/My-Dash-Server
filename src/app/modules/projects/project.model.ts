@@ -3,7 +3,7 @@ import { IProject } from './project.interface';
 
 const ProjectSchema: Schema = new Schema(
   {
-    userId: { type: String, required: true },
+    userId: { type: String, required: true, index: true },
     projectName: { type: String, required: true },
     category: {
       type: String,
