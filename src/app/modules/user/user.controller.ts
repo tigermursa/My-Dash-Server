@@ -14,10 +14,14 @@ import {
   updateUserByID,
 } from './user.service';
 import {
-  createProfileUploadSignature,
+  MAX_PROFILE_IMAGE_BYTES,
   derivePublicIdFromUrl,
-  destroyCloudinaryImage,
-  getCloudinaryConfig,
+  destroyProfileImage,
+  detectImageType,
+  getCloudinaryCloudName,
+  isCloudinaryConfigured,
+  isPresetAvatarUrl,
+  uploadProfileImageBuffer,
 } from './cloudinary.util';
 
 export const getUserByIDController = async (
@@ -194,21 +198,24 @@ export const updateOwnProfileController = async (
           message: 'Invalid profile image',
         });
       }
-      const config = getCloudinaryConfig();
-      const cloudPrefix = config
-        ? `https://res.cloudinary.com/${config.cloudName}/image/upload/`
+      const cloudName = getCloudinaryCloudName();
+      const cloudPrefix = cloudName
+        ? `https://res.cloudinary.com/${cloudName}/image/upload/`
         : null;
       const isCurrentImage = body.profileImage === current.profileImage;
+      const isPresetAvatar = isPresetAvatarUrl(body.profileImage);
       const isOurCloudinaryImage =
         cloudPrefix !== null && body.profileImage.startsWith(cloudPrefix);
-      if (!isCurrentImage && !isOurCloudinaryImage) {
+      if (!isCurrentImage && !isPresetAvatar && !isOurCloudinaryImage) {
         return res.status(400).json({
           success: false,
           message: 'Profile image must be uploaded through the app',
         });
       }
       updateData.profileImage = body.profileImage;
-      if (typeof body.profileImagePublicId === 'string' && body.profileImagePublicId) {
+      // Preset avatars carry no upload public_id; any client-supplied one is
+      // ignored so the previously uploaded image reference is preserved.
+      if (!isPresetAvatar && typeof body.profileImagePublicId === 'string' && body.profileImagePublicId) {
         if (body.profileImagePublicId.length > 255) {
           return res.status(400).json({
             success: false,
@@ -236,17 +243,18 @@ export const updateOwnProfileController = async (
         .json({ success: false, message: 'User not found' });
     }
 
-    // Clean up the replaced Cloudinary image (best effort).
-    const config = getCloudinaryConfig();
+    // Clean up the replaced Cloudinary image (best effort) — only when a
+    // newly uploaded image (with its own public_id) replaces the old one.
+    // Selecting a preset avatar sets no public_id, so a previously uploaded
+    // photo is deliberately NOT deleted.
     const oldPublicId = current.profileImagePublicId;
     if (
-      config &&
-      updateData.profileImage &&
+      updateData.profileImagePublicId &&
       oldPublicId &&
       oldPublicId !== updateData.profileImagePublicId &&
       updateData.profileImage !== current.profileImage
     ) {
-      await destroyCloudinaryImage(config, oldPublicId);
+      await destroyProfileImage(oldPublicId);
     }
 
     return res.status(200).json({
@@ -346,27 +354,91 @@ export const changeOwnPasswordController = async (
   }
 };
 
-/** Signed direct-to-Cloudinary upload parameters for a profile photo. */
-export const uploadSignatureController = async (
+/**
+ * Server-side profile photo upload (multipart, parsed by multer in the
+ * route). Validates size + real image type from magic bytes, uploads to
+ * Cloudinary via the SDK, saves URL + public_id on the token user's record,
+ * and cleans up the replaced image. Identity comes from the token only.
+ */
+export const uploadProfileImageController = async (
   req: Request,
   res: Response,
+  next: NextFunction,
 ): Promise<any> => {
-  const authUserId = (req as any).user?._id;
-  if (!authUserId) {
-    return res.status(401).json({ success: false, message: 'Unauthorized' });
-  }
-  const config = getCloudinaryConfig();
-  if (!config) {
-    return res.status(500).json({
-      success: false,
-      message: 'Image upload is not configured on the server',
+  try {
+    const authUserId = (req as any).user?._id as Types.ObjectId | undefined;
+    if (!authUserId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+    if (!isCloudinaryConfigured()) {
+      return res.status(500).json({
+        success: false,
+        message:
+          'Image upload is not configured on the server (set CLOUDINARY_URL)',
+      });
+    }
+    const file = (req as any).file as
+      | { buffer: Buffer; size: number }
+      | undefined;
+    if (!file?.buffer?.length) {
+      return res.status(400).json({
+        success: false,
+        message: 'No image file provided',
+      });
+    }
+    if (file.buffer.length > MAX_PROFILE_IMAGE_BYTES) {
+      return res.status(400).json({
+        success: false,
+        message: 'Image must be at most 5 MB',
+      });
+    }
+    if (!detectImageType(file.buffer)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Only JPG, PNG or WebP images are supported',
+      });
+    }
+
+    const current = await getUserWithPassword(authUserId);
+    if (!current) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'User not found' });
+    }
+
+    let uploaded;
+    try {
+      uploaded = await uploadProfileImageBuffer(file.buffer);
+    } catch {
+      return res.status(502).json({
+        success: false,
+        message: 'Image upload failed. Please try again.',
+      });
+    }
+
+    const updatedUser = await updateOwnProfile(authUserId, {
+      profileImage: uploaded.secure_url,
+      profileImagePublicId: uploaded.public_id,
     });
+    if (!updatedUser) {
+      return res
+        .status(404)
+        .json({ success: false, message: 'User not found' });
+    }
+
+    const oldPublicId = current.profileImagePublicId;
+    if (oldPublicId && oldPublicId !== uploaded.public_id) {
+      await destroyProfileImage(oldPublicId);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile image updated successfully',
+      data: updatedUser,
+    });
+  } catch (error) {
+    next(error);
   }
-  return res.status(200).json({
-    success: true,
-    message: 'Upload signature created',
-    data: createProfileUploadSignature(config),
-  });
 };
 
 // New controller to fetch deleted users

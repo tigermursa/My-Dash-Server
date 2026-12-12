@@ -1,4 +1,5 @@
-import { Router, Response, NextFunction } from 'express';
+import { Router, Response, NextFunction, Request, RequestHandler } from 'express';
+import multer from 'multer';
 import {
   getUserByIDController,
   deleteUserByIDController,
@@ -7,8 +8,12 @@ import {
   getDeletedUsersController,
   updateOwnProfileController,
   changeOwnPasswordController,
-  uploadSignatureController,
+  uploadProfileImageController,
 } from './user.controller';
+import {
+  ALLOWED_IMAGE_MIME_TYPES,
+  MAX_PROFILE_IMAGE_BYTES,
+} from './cloudinary.util';
 import {
   AuthenticatedRequest,
   authenticateToken,
@@ -58,11 +63,38 @@ UserRoutes.post(
   requireApproved,
   changeOwnPasswordController,
 );
+// Server-side profile photo upload (memory storage; validated again in controller)
+const profileImageUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_PROFILE_IMAGE_BYTES },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_IMAGE_MIME_TYPES.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('Only JPG, PNG or WebP images are supported'));
+    }
+  },
+});
+
+const uploadSingleProfileImage: RequestHandler = (req, res, next) => {
+  profileImageUpload.single('image')(req, res, (error) => {
+    if (error) {
+      const message =
+        (error as multer.MulterError).code === 'LIMIT_FILE_SIZE'
+          ? 'Image must be at most 5 MB'
+          : error.message || 'Invalid image file';
+      return res.status(400).json({ success: false, message });
+    }
+    return next();
+  });
+};
+
 UserRoutes.post(
-  '/me/upload-signature',
+  '/me/profile-image',
   authenticateToken,
   requireApproved,
-  uploadSignatureController,
+  uploadSingleProfileImage,
+  uploadProfileImageController,
 );
 
 // Admin-only user management routes

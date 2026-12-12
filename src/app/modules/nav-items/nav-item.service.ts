@@ -22,6 +22,40 @@ export const FEATURE_NAV_ITEMS = [
   },
 ] as const;
 
+/**
+ * Legacy `/page-N` URLs were replaced by meaningful routes. Existing users'
+ * nav rows are migrated in place (idempotent) so sidebar/settings links use
+ * the new URLs; old URLs still redirect FE-side for external bookmarks.
+ */
+export const LEGACY_HREF_MAP: Record<string, string> = {
+  '/page-1': '/',
+  '/page-2': '/todo',
+  '/page-3': '/notes',
+  '/page-4': '/week',
+  '/page-5': '/month',
+  '/page-6': '/year',
+  '/page-7': '/skills',
+  '/page-8': '/jobs',
+  '/page-9': '/books',
+  '/page-10': '/experience',
+  '/page-11': '/projects',
+  '/page-12': '/bookmarks',
+  '/page-13': '/dates',
+  '/page-14': '/ideas',
+  '/page-15': '/help',
+};
+
+export const migrateLegacyHrefs = async (userId: string): Promise<void> => {
+  await Promise.all(
+    Object.entries(LEGACY_HREF_MAP).map(([oldHref, newHref]) =>
+      NavItem.updateMany(
+        { userId, href: oldHref },
+        { $set: { href: newHref } },
+      ).exec(),
+    ),
+  );
+};
+
 /** Idempotently insert missing feature rows for a user (existing users). */
 export const ensureFeatureNavItems = async (
   userId: string,
@@ -66,6 +100,7 @@ export const getNavItemsByUserID = async (
   userId: string,
 ): Promise<INavItems[]> => {
   try {
+    await migrateLegacyHrefs(userId);
     await ensureFeatureNavItems(userId);
     const navItems = await NavItem.find({ userId });
     return navItems.sort((a, b) => Number(a.id) - Number(b.id)); // Sort by id if needed
