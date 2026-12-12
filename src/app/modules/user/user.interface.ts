@@ -11,11 +11,13 @@ export interface IUser extends Document {
   role: UserRole;
   status: UserStatus;
   profileImage?: string;
+  profileImagePublicId?: string;
   approvedAt?: Date | null;
   approvedBy?: Types.ObjectId | string | null;
   rejectedAt?: Date | null;
   tokenVersion: number;
   isDeleted?: boolean;
+  salahTrackerEnabled?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }

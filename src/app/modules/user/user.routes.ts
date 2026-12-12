@@ -5,11 +5,15 @@ import {
   updateUserByIDController,
   toggleUserDeleteStatusController,
   getDeletedUsersController,
+  updateOwnProfileController,
+  changeOwnPasswordController,
+  uploadSignatureController,
 } from './user.controller';
 import {
   AuthenticatedRequest,
   authenticateToken,
   requireAdmin,
+  requireApproved,
 } from '../../middleware/authMiddleware';
 
 const UserRoutes = Router();
@@ -39,6 +43,26 @@ UserRoutes.get(
   authenticateToken,
   requireSelfOrAdmin,
   getUserByIDController,
+);
+
+// Self-service account settings (identity derived from token, never client ids)
+UserRoutes.patch(
+  '/me/profile',
+  authenticateToken,
+  requireApproved,
+  updateOwnProfileController,
+);
+UserRoutes.post(
+  '/me/change-password',
+  authenticateToken,
+  requireApproved,
+  changeOwnPasswordController,
+);
+UserRoutes.post(
+  '/me/upload-signature',
+  authenticateToken,
+  requireApproved,
+  uploadSignatureController,
 );
 
 // Admin-only user management routes

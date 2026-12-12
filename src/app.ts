@@ -24,6 +24,7 @@ import MrWebzRoutes from './app/modules/mrwebz/mrdocz.routes';
 import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
 import IdeaRouter from './app/modules/ideas/ideas.route';
 import NotesRouter from './app/modules/notes/notes.route';
+import SalahRouter from './app/modules/salah/salah.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -87,6 +88,9 @@ app.use('/api/v13/webs', ...protectedUserScope, protectUserRouter(MrWebzRoutes))
 app.use('/api/v14/taka', ...protectedUserScope, protectUserRouter(MyPurchases));
 app.use('/api/v15/ideas', ...protectedUserScope, protectUserRouter(IdeaRouter));
 app.use('/api/v16/notes', ...protectedUserScope, protectUserRouter(NotesRouter));
+// Salah: identity derived from token in-controller (no :userId param to trust);
+// record routes additionally gated by requireSalahEnabled inside the router.
+app.use('/api/v17/salah', authenticateToken, requireApproved, SalahRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

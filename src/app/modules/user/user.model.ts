@@ -36,6 +36,11 @@ const userSchema = new mongoose.Schema<IUser>(
       type: String,
       required: false,
     },
+    // Cloudinary public_id of profileImage (for cleanup on replace).
+    profileImagePublicId: {
+      type: String,
+      required: false,
+    },
     approvedAt: {
       type: Date,
       default: null,
@@ -58,6 +63,8 @@ const userSchema = new mongoose.Schema<IUser>(
       required: false,
       default: false,
     },
+    // Daily Salah Tracker feature toggle (missing on legacy docs = enabled).
+    salahTrackerEnabled: { type: Boolean, default: true },
   },
   {
     timestamps: true,

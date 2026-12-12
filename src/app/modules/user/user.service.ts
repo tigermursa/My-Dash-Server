@@ -25,6 +25,36 @@ export const updateUserByID = async (
   }).select('-password');
 };
 
+/** Self-service profile update (name/photo only — callers must not pass email). */
+export const updateOwnProfile = async (
+  id: Types.ObjectId,
+  updateData: Partial<Pick<IUser, 'username' | 'profileImage' | 'profileImagePublicId'>>,
+): Promise<IUser | null> => {
+  return await User.findOneAndUpdate({ _id: id }, updateData, {
+    new: true,
+    runValidators: true,
+  }).select('-password');
+};
+
+/** Full user incl. password hash (server-side credential checks only). */
+export const getUserWithPassword = async (
+  id: Types.ObjectId,
+): Promise<IUser | null> => {
+  return await User.findOne({ _id: id });
+};
+
+/** Store a new password hash and bump tokenVersion (revokes other sessions). */
+export const setUserPassword = async (
+  id: Types.ObjectId,
+  hashedPassword: string,
+): Promise<IUser | null> => {
+  return await User.findOneAndUpdate(
+    { _id: id },
+    { $set: { password: hashedPassword }, $inc: { tokenVersion: 1 } },
+    { new: true },
+  ).select('-password');
+};
+
 export const toggleUserDeleteStatus = async (
   id: Types.ObjectId,
 ): Promise<IUser | null> => {
