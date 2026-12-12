@@ -23,6 +23,7 @@ import MrDoczROutes from './app/modules/mrdocz/mrdocz.routes';
 import MrWebzRoutes from './app/modules/mrwebz/mrdocz.routes';
 import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
 import IdeaRouter from './app/modules/ideas/ideas.route';
+import NotesRouter from './app/modules/notes/notes.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -53,7 +54,8 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json({ limit: '1mb' }));
+// 5mb accommodates vector drawing JSON on note saves (validated per-element in notes.controller)
+app.use(express.json({ limit: '5mb' }));
 
 // CSRF origin check + NoSQL operator-key rejection for all API traffic
 app.use('/api', csrfOriginGuard, rejectOperatorKeys);
@@ -84,6 +86,7 @@ app.use('/api/v12/docs', ...protectedUserScope, protectUserRouter(MrDoczROutes))
 app.use('/api/v13/webs', ...protectedUserScope, protectUserRouter(MrWebzRoutes));
 app.use('/api/v14/taka', ...protectedUserScope, protectUserRouter(MyPurchases));
 app.use('/api/v15/ideas', ...protectedUserScope, protectUserRouter(IdeaRouter));
+app.use('/api/v16/notes', ...protectedUserScope, protectUserRouter(NotesRouter));
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {
