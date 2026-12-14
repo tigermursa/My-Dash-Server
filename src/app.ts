@@ -25,6 +25,7 @@ import MyPurchases from './app/modules/mypurchases/mypurchases.routes';
 import IdeaRouter from './app/modules/ideas/ideas.route';
 import NotesRouter from './app/modules/notes/notes.route';
 import SalahRouter from './app/modules/salah/salah.route';
+import MyDutyRoutes from './app/modules/myDuty/myDuty.routes';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -99,6 +100,9 @@ app.use('/api/v16/notes', ...protectedUserScope, protectUserRouter(NotesRouter))
 // Salah: identity derived from token in-controller (no :userId param to trust);
 // record routes additionally gated by requireSalahEnabled inside the router.
 app.use('/api/v17/salah', authenticateToken, requireApproved, blockDemoWrites, SalahRouter);
+// My Duty: weekly schedule bundled server-side (modules/myDuty/data.json),
+// served only to approved admins — requireAdmin reads the DB-loaded user.
+app.use('/api/v18/my-duty', authenticateToken, requireAdmin, MyDutyRoutes);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {
