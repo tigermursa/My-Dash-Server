@@ -38,6 +38,7 @@ import {
   requireAdmin,
   requireApproved,
 } from './app/middleware/authMiddleware';
+import { blockDemoWrites } from './app/middleware/demoMiddleware';
 
 const app: Application = express();
 
@@ -76,25 +77,28 @@ app.use('/api/v2/user', AuthRoutes);
 app.use('/api/v2/user', UserRoutes);
 app.use('/api/v2/admin', AdminRoutes);
 
-// Protected user-scoped feature routes
-app.use('/api/v1/nav-items', ...protectedUserScope, protectUserRouter(navItemRoutes));
+// Protected user-scoped feature routes.
+// Demo accounts are read-only except Todo (v3, route-guarded) and the single
+// shared note (v4/v16, route-guarded): blockDemoWrites rejects demo writes on
+// every other mount while letting GETs through.
+app.use('/api/v1/nav-items', ...protectedUserScope, blockDemoWrites, protectUserRouter(navItemRoutes));
 app.use('/api/v3/plan', ...protectedUserScope, protectUserRouter(PlanRoutes));
 app.use('/api/v4/notepad', ...protectedUserScope, protectUserRouter(NotepadRoutes));
-app.use('/api/v5/skills', ...protectedUserScope, protectUserRouter(SkillRouter));
-app.use('/api/v6/jobs', ...protectedUserScope, protectUserRouter(JobApplicationRouter));
-app.use('/api/v7/bookmarks', ...protectedUserScope, protectUserRouter(BookmarkRouter));
-app.use('/api/v8/events', ...protectedUserScope, protectUserRouter(DateEventRouter));
-app.use('/api/v9/experience', ...protectedUserScope, protectUserRouter(ExperienceRouter));
-app.use('/api/v10/project', ...protectedUserScope, protectUserRouter(ProjectRouter));
+app.use('/api/v5/skills', ...protectedUserScope, blockDemoWrites, protectUserRouter(SkillRouter));
+app.use('/api/v6/jobs', ...protectedUserScope, blockDemoWrites, protectUserRouter(JobApplicationRouter));
+app.use('/api/v7/bookmarks', ...protectedUserScope, blockDemoWrites, protectUserRouter(BookmarkRouter));
+app.use('/api/v8/events', ...protectedUserScope, blockDemoWrites, protectUserRouter(DateEventRouter));
+app.use('/api/v9/experience', ...protectedUserScope, blockDemoWrites, protectUserRouter(ExperienceRouter));
+app.use('/api/v10/project', ...protectedUserScope, blockDemoWrites, protectUserRouter(ProjectRouter));
 app.use('/api/v11/office', authenticateToken, requireAdmin, DutyTimeRoutes);
-app.use('/api/v12/docs', ...protectedUserScope, protectUserRouter(MrDoczROutes));
-app.use('/api/v13/webs', ...protectedUserScope, protectUserRouter(MrWebzRoutes));
-app.use('/api/v14/taka', ...protectedUserScope, protectUserRouter(MyPurchases));
-app.use('/api/v15/ideas', ...protectedUserScope, protectUserRouter(IdeaRouter));
+app.use('/api/v12/docs', ...protectedUserScope, blockDemoWrites, protectUserRouter(MrDoczROutes));
+app.use('/api/v13/webs', ...protectedUserScope, blockDemoWrites, protectUserRouter(MrWebzRoutes));
+app.use('/api/v14/taka', ...protectedUserScope, blockDemoWrites, protectUserRouter(MyPurchases));
+app.use('/api/v15/ideas', ...protectedUserScope, blockDemoWrites, protectUserRouter(IdeaRouter));
 app.use('/api/v16/notes', ...protectedUserScope, protectUserRouter(NotesRouter));
 // Salah: identity derived from token in-controller (no :userId param to trust);
 // record routes additionally gated by requireSalahEnabled inside the router.
-app.use('/api/v17/salah', authenticateToken, requireApproved, SalahRouter);
+app.use('/api/v17/salah', authenticateToken, requireApproved, blockDemoWrites, SalahRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

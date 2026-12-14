@@ -3,6 +3,7 @@ import {
   authenticateToken,
   requireAdmin,
 } from '../../middleware/authMiddleware';
+import { blockDemoWrites } from '../../middleware/demoMiddleware';
 import {
   approveUser,
   getUsersForAdmin,
@@ -11,7 +12,7 @@ import {
 
 const AdminRoutes = Router();
 
-AdminRoutes.use(authenticateToken, requireAdmin);
+AdminRoutes.use(authenticateToken, blockDemoWrites, requireAdmin);
 
 AdminRoutes.get('/users', getUsersForAdmin);
 AdminRoutes.patch('/users/:id/approve', approveUser);

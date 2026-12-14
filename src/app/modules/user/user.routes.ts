@@ -20,6 +20,7 @@ import {
   requireAdmin,
   requireApproved,
 } from '../../middleware/authMiddleware';
+import { blockDemoWrites } from '../../middleware/demoMiddleware';
 
 const UserRoutes = Router();
 
@@ -55,12 +56,14 @@ UserRoutes.patch(
   '/me/profile',
   authenticateToken,
   requireApproved,
+  blockDemoWrites,
   updateOwnProfileController,
 );
 UserRoutes.post(
   '/me/change-password',
   authenticateToken,
   requireApproved,
+  blockDemoWrites,
   changeOwnPasswordController,
 );
 // Server-side profile photo upload (memory storage; validated again in controller)
@@ -93,6 +96,7 @@ UserRoutes.post(
   '/me/profile-image',
   authenticateToken,
   requireApproved,
+  blockDemoWrites,
   uploadSingleProfileImage,
   uploadProfileImageController,
 );

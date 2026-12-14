@@ -63,6 +63,10 @@ const userSchema = new mongoose.Schema<IUser>(
       required: false,
       default: false,
     },
+    // Server-owned demo flag + atomic limit claims (never client-settable).
+    isDemo: { type: Boolean, default: false },
+    demoTodoCount: { type: Number, default: 0 },
+    demoNoteSlot: { type: Boolean, default: false },
     // Daily Salah Tracker feature toggle (missing on legacy docs = enabled).
     salahTrackerEnabled: { type: Boolean, default: true },
   },

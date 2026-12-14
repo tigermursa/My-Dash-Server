@@ -89,6 +89,9 @@ export const updateUserByIDController = async (
       approvedAt: _approvedAt,
       approvedBy: _approvedBy,
       rejectedAt: _rejectedAt,
+      isDemo: _isDemo, // server-owned demo flag/counters: never mass-assignable
+      demoTodoCount: _demoTodoCount,
+      demoNoteSlot: _demoNoteSlot,
       password: _password, // never mass-assign credentials (plaintext risk)
       ...safeBody
     } = req.body || {};

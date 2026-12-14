@@ -17,6 +17,12 @@ export interface IUser extends Document {
   rejectedAt?: Date | null;
   tokenVersion: number;
   isDeleted?: boolean;
+  /** Server-owned demo-account flag (see demoMiddleware). Never client-settable.
+   *  `demoTodoCount`/`demoNoteSlot` are the atomic claim counters enforcing
+   *  demo limits; they are maintained only by server code. */
+  isDemo?: boolean;
+  demoTodoCount?: number;
+  demoNoteSlot?: boolean;
   salahTrackerEnabled?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
