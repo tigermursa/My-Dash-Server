@@ -4,6 +4,8 @@ import bcryptjs from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import ms from 'ms';
 import { AuthService } from './auth.services';
+import { isDemoUser } from '../../middleware/demoMiddleware';
+import { User } from '../user/user.model';
 
 export const signin: RequestHandler = async (req, res, next) => {
   try {
@@ -58,30 +60,48 @@ export const signin: RequestHandler = async (req, res, next) => {
 };
 
 /**
- * Public demo login: signs in the provisioned demo account using
- * server-side credentials (DEMO_EMAIL/DEMO_PASSWORD env). The demo
- * password is never shipped to the frontend bundle.
+ * Public demo login: issues a session for the designated shared demo
+ * account only. The account is identified entirely server-side (the
+ * `DEMO_EMAIL` designation plus the internal `isDemo` flag / legacy
+ * `role:'demo'` — see demoMiddleware); the client cannot choose an
+ * account. If `DEMO_PASSWORD` is configured it must still match the
+ * stored hash; when it is not configured, this public endpoint itself
+ * is the credential for that one restricted, read-mostly account.
+ * The session is the normal JWT httpOnly cookie, and all demo write
+ * restrictions keep applying. Rate-limited at the route.
  */
 export const demoSignin: RequestHandler = async (req, res, next) => {
   try {
-    if (!process.env.DEMO_PASSWORD || !process.env.JWT_SECRET)
+    if (!process.env.JWT_SECRET)
       throw new CustomError('Demo account is not available', 404);
 
-    const demoEmail = (process.env.DEMO_EMAIL || 'test-dash@gmail.com')
+    const demoEmail = (process.env.DEMO_EMAIL || 'demo@gmail.com')
       .trim()
       .toLowerCase();
-    const user = await AuthService.findUserByEmail(demoEmail);
-    if (!user || user.role !== 'demo' || user.isDeleted || !user.password)
+    let user = await AuthService.findUserByEmail(demoEmail);
+    if (!user) {
+      user = await User.findOne({ isDemo: true, isDeleted: { $ne: true } });
+    }
+    if (
+      !user ||
+      user.isDeleted ||
+      !user.password ||
+      !isDemoUser(user) ||
+      user.role === 'admin' ||
+      user.status !== 'approved'
+    )
       throw new CustomError('Demo account is not available', 404);
 
-    // Re-verify the configured password so a rotated env password takes
-    // effect instead of trusting whatever hash happens to be stored.
-    const isPasswordValid = bcryptjs.compareSync(
-      process.env.DEMO_PASSWORD,
-      user.password,
-    );
-    if (!isPasswordValid)
-      throw new CustomError('Demo account is not available', 404);
+    // When an env demo password is configured, it must match the stored
+    // hash (rotated env passwords take effect immediately).
+    if (process.env.DEMO_PASSWORD) {
+      const isPasswordValid = bcryptjs.compareSync(
+        process.env.DEMO_PASSWORD,
+        user.password,
+      );
+      if (!isPasswordValid)
+        throw new CustomError('Demo account is not available', 404);
+    }
 
     const expiresIn = process.env.JWT_EXPIRES_IN || '30d';
     const token = jwt.sign(
@@ -107,6 +127,7 @@ export const demoSignin: RequestHandler = async (req, res, next) => {
       email: user.email,
       role: user.role,
       status: user.status,
+      isDemo: true,
     });
   } catch (error) {
     next(error);

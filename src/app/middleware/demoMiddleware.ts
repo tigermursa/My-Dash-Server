@@ -23,9 +23,11 @@ import { defaultContentNotePad } from '../data/defaultNotepadData';
 export const DEMO_RESTRICTED_MESSAGE =
   'This action is not available in Demo Mode. Create your own account to unlock this feature.';
 export const DEMO_TODO_LIMIT_MESSAGE =
-  'You have reached the maximum of 4 Todo items available in Demo Mode.';
+  'Demo Mode allows a maximum of 4 active daily tasks. You have reached the limit.';
 export const DEMO_NOTE_LIMIT_MESSAGE =
-  'Demo Mode allows one active note. You can create either a text note or a drawing note.';
+  'Demo Mode allows only one active note, including text and drawing notes.';
+export const DEMO_TODO_PERIOD_MESSAGE =
+  'Only Daily Todo is available in Demo Mode.';
 
 export const DEMO_MAX_TODOS = 4;
 
@@ -194,11 +196,11 @@ export const demoPlanGuard = async (
     if (req.method === 'POST') {
       // create
       if (body?.task?.title !== 'todo') {
-        denyDemo(res, DEMO_RESTRICTED_MESSAGE, 'DEMO_RESTRICTED');
+        denyDemo(res, DEMO_TODO_PERIOD_MESSAGE, 'DEMO_TODO_PERIOD_READ_ONLY');
         return;
       }
       if (!(await claimDemoTodoSlot(userId))) {
-        denyDemo(res, DEMO_TODO_LIMIT_MESSAGE, 'DEMO_TODO_LIMIT');
+        denyDemo(res, DEMO_TODO_LIMIT_MESSAGE, 'DEMO_TODO_LIMIT_REACHED');
         return;
       }
       releaseOnError();
@@ -230,7 +232,7 @@ export const demoPlanGuard = async (
       // Toggling completed -> active needs a free slot; active -> completed frees one.
       if (task.isCompleted) {
         if (!(await claimDemoTodoSlot(userId))) {
-          denyDemo(res, DEMO_TODO_LIMIT_MESSAGE, 'DEMO_TODO_LIMIT');
+          denyDemo(res, DEMO_TODO_LIMIT_MESSAGE, 'DEMO_TODO_LIMIT_REACHED');
           return;
         }
         releaseOnError();
@@ -296,7 +298,7 @@ export const demoNoteCreateGuard = async (
       return;
     }
     if (!(await claimDemoNoteSlot(userId))) {
-      denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT');
+      denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT_REACHED');
       return;
     }
     res.on('finish', () => {
@@ -365,14 +367,14 @@ export const demoNotepadWriteGuard = async (
       // no PersonalNote occupies the shared slot.
       const personalCount = await PersonalNoteModel.countDocuments({ userId });
       if (personalCount > 0) {
-        denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT');
+        denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT_REACHED');
         return;
       }
       next();
       return;
     }
     if (!(await claimDemoNoteSlot(userId))) {
-      denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT');
+      denyDemo(res, DEMO_NOTE_LIMIT_MESSAGE, 'DEMO_NOTE_LIMIT_REACHED');
       return;
     }
     res.on('finish', () => {
