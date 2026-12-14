@@ -6,6 +6,8 @@ export const CORS_ORIGINS = [
   'https://mrdocz.vercel.app',
   'https://mrwebz.vercel.app',
   'http://localhost:5173',
+  // Electron desktop renderer (custom standard scheme, see docs/ELECTRON_DESKTOP.md)
+  'app://my-dash',
 ];
 
 /**
@@ -17,6 +19,12 @@ export const securityHeaders = (
   res: Response,
   next: NextFunction,
 ): void => {
+  // Authenticated API responses are private: never store them in HTTP caches.
+  // Without this, Express' ETag + heuristic caching makes browsers (notably
+  // Electron's custom-scheme renderer) surface empty 304 responses to fetch().
+  if (req.path.startsWith('/api')) {
+    res.setHeader('Cache-Control', 'no-store');
+  }
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'no-referrer');

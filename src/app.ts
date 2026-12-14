@@ -49,8 +49,12 @@ app.use(morgan(process.env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.use(securityHeaders);
 app.use(
   cors({
+    // Exact origin allowlist (web apps + Electron `app://my-dash`); never `*`
+    // because credentialed (httpOnly cookie) requests are used.
     origin: CORS_ORIGINS,
     credentials: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization'],
   }),
 );
 
