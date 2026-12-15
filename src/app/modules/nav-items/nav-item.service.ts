@@ -32,6 +32,12 @@ export const FEATURE_NAV_ITEMS = [
     href: '/bank',
     group: 'Finance',
   },
+  {
+    name: 'Weekly Review',
+    icon: 'mdi:calendar-check',
+    href: '/weekly-review',
+    group: 'Tracking',
+  },
 ] as const;
 
 /**

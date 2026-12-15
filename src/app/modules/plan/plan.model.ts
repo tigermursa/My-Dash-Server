@@ -8,6 +8,9 @@ export interface AllTasksDocument extends Document {
   important: boolean;
   isCompleted: boolean;
   createdAt?: Date;
+  /** Set when completed (cleared on un-complete). Absent on legacy tasks —
+   *  never backfilled with invented dates. */
+  completedAt?: Date | null;
   order?: number;
 }
 
@@ -26,6 +29,7 @@ const AllTasksSchema = new Schema<AllTasksDocument>({
   description: { type: String, default: '' },
   important: { type: Boolean, default: false },
   isCompleted: { type: Boolean, default: false },
+  completedAt: { type: Date, default: null },
   createdAt: { type: Date, default: Date.now },
   order: { type: Number, default: 0 },
 });

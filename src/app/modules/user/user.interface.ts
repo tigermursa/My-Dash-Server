@@ -4,7 +4,8 @@ export type UserRole = 'admin' | 'user' | 'demo';
 export type UserStatus = 'pending' | 'approved' | 'rejected';
 
 export interface IUser extends Document {
-  _id: string;
+  // `_id` comes from Document<ObjectId> (Mongoose 8.24 types reject a
+  // string redeclaration); use `._id.toString()` where a string is needed.
   username: string;
   email: string;
   password: string;

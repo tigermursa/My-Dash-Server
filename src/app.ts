@@ -28,6 +28,7 @@ import SalahRouter from './app/modules/salah/salah.route';
 import MyDutyRoutes from './app/modules/myDuty/myDuty.routes';
 import ScreenTimeRouter from './app/modules/screenTime/screenTime.route';
 import BankRouter from './app/modules/bank/bank.route';
+import WeeklyReviewRouter from './app/modules/weeklyReview/weeklyReview.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -112,6 +113,9 @@ app.use('/api/v19/screen-time', authenticateToken, requireApproved, blockDemoAcc
 // blocked, account numbers AES-256-GCM encrypted server-side (see
 // modules/bank/bankCrypto.ts). Admins get no access to others' bank data.
 app.use('/api/v20/bank', authenticateToken, requireApproved, blockDemoAccess, BankRouter);
+// Weekly Review: private reflections + goal selections, token-derived
+// identity; demo blocked entirely (shared account must not store them).
+app.use('/api/v21/weekly-review', authenticateToken, requireApproved, blockDemoAccess, WeeklyReviewRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

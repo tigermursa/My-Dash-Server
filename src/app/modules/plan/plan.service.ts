@@ -20,6 +20,7 @@ const formatTaskResponse = (task: TasksDocument['tasks'][0]): TaskResponse => ({
   important: task.important,
   isCompleted: task.isCompleted,
   createdAt: task.createdAt || task._id.getTimestamp(),
+  completedAt: task.completedAt ? task.completedAt.toISOString() : null,
   order: task.order ?? 0,
 });
 
@@ -29,10 +30,14 @@ export const createTask = async (
 ): Promise<ServiceResponse<TaskResponse>> => {
   try {
     const userTasks = await getUserTasks(userID);
+    const { completedAt: _ignored, ...rest } = taskData as Record<string, unknown>;
     const newTask = userTasks.tasks.create({
-      ...taskData,
+      ...rest,
       description: taskData.description || '',
       createdAt: taskData.createdAt || new Date(),
+      // Completion time is only ever "now" at the moment of completion —
+      // never an invented/backfilled date.
+      completedAt: taskData.isCompleted ? new Date() : null,
       order: userTasks.tasks.length,
       _id: new mongoose.Types.ObjectId(),
     });
@@ -72,6 +77,9 @@ export const toggleTaskField = (
 ) =>
   modifyTask(userID, taskId, (task) => {
     task[field] = !task[field];
+    if (field === 'isCompleted') {
+      task.completedAt = task.isCompleted ? new Date() : null;
+    }
   });
 
 export const removeTask = async (

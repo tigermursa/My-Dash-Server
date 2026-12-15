@@ -2,6 +2,7 @@ import { Schema, model, Document } from 'mongoose';
 import { IProduct } from './mypurchases.interface';
 
 const ProductSchema = new Schema<IProduct>({
+  ownerId: { type: String, index: true },
   name: { type: String, required: true },
   url: { type: String, required: true },
   purchaseDate: { type: Date, required: true },
@@ -16,7 +17,13 @@ ProductSchema.virtual('usingDays').get(function (this: IProduct) {
   return Math.floor(diffTime / (1000 * 60 * 60 * 24));
 });
 
-ProductSchema.set('toJSON', { virtuals: true });
+ProductSchema.set('toJSON', {
+  virtuals: true,
+  transform(_doc, ret) {
+    delete ret.ownerId;
+    return ret;
+  },
+});
 ProductSchema.set('toObject', { virtuals: true });
 
 export const Product = model<IProduct>('Product', ProductSchema);

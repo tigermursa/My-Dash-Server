@@ -59,7 +59,7 @@ export const getAllNotes = async (userId: string): Promise<NoteSummary[]> => {
     // List payload excludes the (potentially large) drawing stroke data;
     // clients fetch the full note by id when opening it.
     return notes.map(({ drawing, ...rest }) => ({
-      ...(rest as Omit<INotes, 'drawing'>),
+      ...(rest as unknown as Omit<INotes, 'drawing'>),
       hasDrawing:
         Array.isArray(drawing?.elements) && drawing.elements.length > 0,
       strokeCount: Array.isArray(drawing?.elements)

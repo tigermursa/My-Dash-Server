@@ -58,7 +58,23 @@ export interface BankTransactionView {
   createdAt?: Date;
 }
 
-const toAccountView = (doc: IBankAccount): BankAccountView => ({
+const toAccountView = (doc: {
+  _id: unknown;
+  bankName: string;
+  accountHolderName: string;
+  accountType: BankAccountType;
+  accountLast4: string;
+  branchName?: string;
+  routingNumber?: string;
+  note?: string;
+  currency: string;
+  initialBalanceMinor: number;
+  currentBalanceMinor: number;
+  isArchived?: boolean;
+  archivedAt?: Date | null;
+  createdAt?: Date;
+  updatedAt?: Date;
+}): BankAccountView => ({
   _id: String(doc._id),
   bankName: doc.bankName,
   accountHolderName: doc.accountHolderName,

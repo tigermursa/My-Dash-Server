@@ -2,6 +2,11 @@ import { Request, Response, NextFunction } from 'express';
 import { MyPurchasesService } from './mypurchases.services';
 import { IProduct } from './mypurchases.interface';
 
+/** Token-derived owner id (mounts are protected; never from body). */
+const tokenUserId = (req: Request): string | undefined =>
+  (req as Request & { user?: { _id?: { toString(): string } } }).user?._id?.toString();
+
+
 // Handler to create a new purchase
 const createPurchaseHandler = async (
   req: Request,
@@ -10,7 +15,7 @@ const createPurchaseHandler = async (
 ) => {
   try {
     const payload: Omit<IProduct, 'id' | 'usingDays'> = req.body;
-    const created = await MyPurchasesService.create(payload);
+    const created = await MyPurchasesService.create(payload, tokenUserId(req));
     return res.status(201).json({ success: true, data: created });
   } catch (error) {
     return next(error);
@@ -24,7 +29,7 @@ const getAllPurchasesHandler = async (
   next: NextFunction,
 ) => {
   try {
-    const products = await MyPurchasesService.getAll();
+    const products = await MyPurchasesService.getAll(tokenUserId(req));
     return res.json({ success: true, data: products });
   } catch (error) {
     return next(error);
@@ -39,7 +44,7 @@ const getPurchaseByIdHandler = async (
 ) => {
   try {
     const productId = req.params.id;
-    const product = await MyPurchasesService.getById(productId);
+    const product = await MyPurchasesService.getById(productId, tokenUserId(req));
     if (!product) {
       return res
         .status(404)
@@ -60,7 +65,7 @@ const updatePurchaseHandler = async (
   try {
     const productId = req.params.id;
     const updateData: Partial<Omit<IProduct, 'id' | 'usingDays'>> = req.body;
-    const updated = await MyPurchasesService.updateById(productId, updateData);
+    const updated = await MyPurchasesService.updateById(productId, updateData, tokenUserId(req));
     if (!updated) {
       return res
         .status(404)
@@ -80,7 +85,7 @@ const deletePurchaseHandler = async (
 ) => {
   try {
     const productId = req.params.id;
-    const deleted = await MyPurchasesService.deleteById(productId);
+    const deleted = await MyPurchasesService.deleteById(productId, tokenUserId(req));
     if (!deleted) {
       return res
         .status(404)

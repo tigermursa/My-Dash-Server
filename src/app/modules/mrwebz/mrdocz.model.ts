@@ -1,6 +1,8 @@
 import { Schema, model, Document as MongooseDocument } from 'mongoose';
 
 export interface WebsiteModel extends MongooseDocument {
+  /** Token-derived creator. Absent on legacy rows (treated as shared). */
+  ownerId?: string;
   name: string;
   url: string;
   createdAt: Date;
@@ -10,6 +12,7 @@ export interface WebsiteModel extends MongooseDocument {
 
 const WebsiteSchema = new Schema<WebsiteModel>(
   {
+    ownerId: { type: String, index: true },
     name: { type: String, required: true, trim: true },
     url: { type: String, required: true, unique: true },
     createdAt: { type: Date, default: () => new Date(), immutable: true },
@@ -22,7 +25,8 @@ const WebsiteSchema = new Schema<WebsiteModel>(
       versionKey: false,
       transform(doc, ret) {
         ret.id = ret._id.toString();
-        delete ret._id;
+        delete (ret as unknown as Record<string, unknown>)._id;
+        delete (ret as unknown as Record<string, unknown>).ownerId;
       },
     },
   },
