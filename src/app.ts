@@ -26,6 +26,8 @@ import IdeaRouter from './app/modules/ideas/ideas.route';
 import NotesRouter from './app/modules/notes/notes.route';
 import SalahRouter from './app/modules/salah/salah.route';
 import MyDutyRoutes from './app/modules/myDuty/myDuty.routes';
+import ScreenTimeRouter from './app/modules/screenTime/screenTime.route';
+import BankRouter from './app/modules/bank/bank.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -39,7 +41,7 @@ import {
   requireAdmin,
   requireApproved,
 } from './app/middleware/authMiddleware';
-import { blockDemoWrites } from './app/middleware/demoMiddleware';
+import { blockDemoAccess, blockDemoWrites } from './app/middleware/demoMiddleware';
 
 const app: Application = express();
 
@@ -103,6 +105,13 @@ app.use('/api/v17/salah', authenticateToken, requireApproved, blockDemoWrites, S
 // My Duty: weekly schedule bundled server-side (modules/myDuty/data.json),
 // served only to approved admins — requireAdmin reads the DB-loaded user.
 app.use('/api/v18/my-duty', authenticateToken, requireAdmin, MyDutyRoutes);
+// Screen Time Tracker: token-derived identity (no :userId param); demo
+// accounts are blocked entirely (reads + writes) with DEMO_RESTRICTED.
+app.use('/api/v19/screen-time', authenticateToken, requireApproved, blockDemoAccess, ScreenTimeRouter);
+// Bank: token-derived identity (no :userId param trust), demo fully
+// blocked, account numbers AES-256-GCM encrypted server-side (see
+// modules/bank/bankCrypto.ts). Admins get no access to others' bank data.
+app.use('/api/v20/bank', authenticateToken, requireApproved, blockDemoAccess, BankRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

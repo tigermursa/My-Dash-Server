@@ -61,6 +61,24 @@ const demoWriteRateLimited = (userId: string): boolean => {
  * Blocks every persistent write by demo accounts. GET/HEAD/OPTIONS pass.
  * Mount after authenticateToken on read-only feature routers.
  */
+/**
+ * Blocks demo accounts from a feature entirely (reads included) with the
+ * standard DEMO_RESTRICTED response. Used for Screen Time Tracker, which
+ * is unavailable to demo users on both reads and writes.
+ */
+export const blockDemoAccess = (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): void => {
+  const user = (req as any).user;
+  if (user && isDemoUser(user)) {
+    denyDemo(res, DEMO_RESTRICTED_MESSAGE, 'DEMO_RESTRICTED');
+    return;
+  }
+  next();
+};
+
 export const blockDemoWrites = (
   req: Request,
   res: Response,

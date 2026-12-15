@@ -20,6 +20,18 @@ export const FEATURE_NAV_ITEMS = [
     href: '/salah-tracker',
     group: 'Wellness',
   },
+  {
+    name: 'Screen Time',
+    icon: 'mdi:cellphone-check',
+    href: '/screen-time',
+    group: 'Wellness',
+  },
+  {
+    name: 'Bank',
+    icon: 'mdi:bank',
+    href: '/bank',
+    group: 'Finance',
+  },
 ] as const;
 
 /**
@@ -47,6 +59,12 @@ export const LEGACY_HREF_MAP: Record<string, string> = {
 };
 
 export const migrateLegacyHrefs = async (userId: string): Promise<void> => {
+  // Self-heal rows seeded with the non-existent `mdi:cellphone-clock`
+  // icon (Iconify 404 → blank sidebar tile). Idempotent.
+  await NavItem.updateMany(
+    { userId, href: '/screen-time', icon: 'mdi:cellphone-clock' },
+    { $set: { icon: 'mdi:cellphone-check' } },
+  ).exec();
   // Help → About: rename the label first (only when still the default
   // "Help" on the old /help row), then href mapping below moves it.
   await NavItem.updateMany(
