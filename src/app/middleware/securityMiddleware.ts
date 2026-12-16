@@ -1,5 +1,33 @@
 import { NextFunction, Request, Response } from 'express';
 
+/**
+ * Normalize an origin to exactly what a browser sends in `Origin`:
+ * lowercase scheme/host, no trailing slash and no path. Browsers NEVER
+ * send a trailing slash, so `http://localhost:5174/` in an env var would
+ * silently never match (real prod CORS bug, 2026-12-16).
+ */
+export const normalizeOrigin = (value: string): string => {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  try {
+    const url = new URL(trimmed);
+    return url.origin;
+  } catch {
+    return trimmed.replace(/\/+$/, '');
+  }
+};
+
+/**
+ * Public portfolio site origins (env PORTFOLIO_ORIGIN, comma-separated).
+ * The portfolio is a public client of /api/v22/portfolio (no auth), so its
+ * origin must be in BOTH the CORS allowlist and the CSRF origin guard —
+ * both read CORS_ORIGINS below. Owner sets this once the portfolio deploys.
+ */
+export const PORTFOLIO_ORIGINS: string[] = (process.env.PORTFOLIO_ORIGIN ?? '')
+  .split(',')
+  .map(normalizeOrigin)
+  .filter(Boolean);
+
 export const CORS_ORIGINS = [
   'https://my-dash-ten.vercel.app',
   'https://my-duty.vercel.app',
@@ -8,7 +36,8 @@ export const CORS_ORIGINS = [
   'http://localhost:5173',
   // Electron desktop renderer (custom standard scheme, see docs/ELECTRON_DESKTOP.md)
   'app://my-dash',
-];
+  ...PORTFOLIO_ORIGINS,
+].map(normalizeOrigin);
 
 /**
  * Baseline security headers for API responses (no helmet dependency).
@@ -61,7 +90,7 @@ export const csrfOriginGuard = (
     return;
   }
   const origin = req.headers.origin;
-  if (origin && !CORS_ORIGINS.includes(origin)) {
+  if (origin && !CORS_ORIGINS.includes(normalizeOrigin(origin))) {
     res.status(403).json({ message: 'Forbidden: Untrusted origin.' });
     return;
   }

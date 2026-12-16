@@ -30,9 +30,11 @@ import ScreenTimeRouter from './app/modules/screenTime/screenTime.route';
 import BankRouter from './app/modules/bank/bank.route';
 import WeeklyReviewRouter from './app/modules/weeklyReview/weeklyReview.route';
 import WeeklyReviewMaintenanceRouter from './app/modules/weeklyReview/weeklyReview.maintenance';
+import PortfolioRouter from './app/modules/portfolio/portfolio.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
+  normalizeOrigin,
   rejectOperatorKeys,
   securityHeaders,
 } from './app/middleware/securityMiddleware';
@@ -120,6 +122,10 @@ app.use('/api/v21/weekly-review', authenticateToken, requireApproved, blockDemoA
 // Server-only maintenance (Vercel Cron): Bearer CRON_SECRET, no JWT.
 // Daily completed-task retention cleanup (see weeklyReview.cleanup.ts).
 app.use('/api/internal', WeeklyReviewMaintenanceRouter);
+// Portfolio: public endpoints are rate-limited with NO auth (public site,
+// different origin — see PORTFOLIO_ORIGINS in securityMiddleware); admin
+// routes inside the router enforce authenticateToken+approved+admin.
+app.use('/api/v22/portfolio', PortfolioRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {
@@ -128,8 +134,17 @@ app.get('/', (_req: Request, res: Response) => {
 });
 
 // Global error handling middleware
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+app.use((err: any, req: Request, res: Response, _next: NextFunction) => {
   console.error(err);
+  // Defensive CORS headers: if any middleware/route error bypassed the cors
+  // layer, an allowlisted Origin must still receive ACAO (otherwise the
+  // browser reports a CORS error instead of the real 4xx/5xx).
+  const origin = req.headers.origin;
+  if (origin && CORS_ORIGINS.includes(normalizeOrigin(origin))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Vary', 'Origin');
+  }
   // CustomError sets `statusCode`; older code read only `status` (→ all 500s)
   const status = err.statusCode || err.status || 500;
   res.status(status).json({
