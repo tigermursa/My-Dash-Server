@@ -38,7 +38,7 @@ export const isMonday = (dateISO: string): boolean =>
   new Date(`${dateISO}T00:00:00Z`).getUTCDay() === 1;
 
 /** Calendar date (Asia/Dhaka) of an instant, for week-boundary math. */
-const dhakaDateOf = (date: Date): string => {
+export const dhakaDateOf = (date: Date): string => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Dhaka',
     year: 'numeric',
@@ -55,6 +55,7 @@ export interface WeeklyReviewView {
   improve: string;
   focusNext: string;
   goalTaskIds: string[];
+  goalSnapshots: Array<{ taskId: string; text: string; isCompleted: boolean }>;
 }
 
 export const getReview = async (
@@ -69,6 +70,11 @@ export const getReview = async (
     improve: doc.improve ?? '',
     focusNext: doc.focusNext ?? '',
     goalTaskIds: doc.goalTaskIds ?? [],
+    goalSnapshots: (doc.goalSnapshots ?? []).map((g) => ({
+      taskId: g.taskId,
+      text: g.text,
+      isCompleted: g.isCompleted === true,
+    })),
   };
 };
 
@@ -118,21 +124,38 @@ export const upsertReview = async (
   },
 ): Promise<UpsertResult> => {
   const uniqueGoalIds = [...new Set(input.goalTaskIds)];
+  let goalSnapshots: Array<{ taskId: string; text: string; isCompleted: boolean }> = [];
   if (uniqueGoalIds.length > 0) {
     const doc = await TasksModel.findOne({ userID: userId })
-      .select('tasks._id')
+      .select('tasks._id tasks.text tasks.isCompleted')
       .lean()
       .exec();
-    const owned = new Set(
-      (doc?.tasks ?? []).map((t) => String((t as { _id: unknown })._id)),
+    const byId = new Map(
+      (doc?.tasks ?? []).map((t) => [
+        String((t as { _id: unknown })._id),
+        t as unknown as { text: string; isCompleted?: boolean },
+      ]),
     );
     const invalidIds = uniqueGoalIds.filter(
       (id) =>
-        !mongoose.Types.ObjectId.isValid(id) || !owned.has(id),
+        !mongoose.Types.ObjectId.isValid(id) || !byId.has(id),
     );
     if (invalidIds.length > 0) {
       return { ok: false, reason: 'invalid-goals', invalidIds };
     }
+    goalSnapshots = uniqueGoalIds.map((id) => ({
+      taskId: id,
+      text: byId.get(id)?.text ?? '',
+      isCompleted: byId.get(id)?.isCompleted === true,
+    }));
+  } else {
+    // Preserve previously captured goal titles even if goals were cleared
+    // in the form after their tasks were deleted by retention cleanup.
+    const prior = await WeeklyReview.findOne({ userId, weekStart })
+      .select('goalSnapshots')
+      .lean()
+      .exec();
+    goalSnapshots = prior?.goalSnapshots ?? [];
   }
   const saved = await WeeklyReview.findOneAndUpdate(
     { userId, weekStart },
@@ -142,6 +165,7 @@ export const upsertReview = async (
         improve: input.improve,
         focusNext: input.focusNext,
         goalTaskIds: uniqueGoalIds,
+        goalSnapshots,
       },
       $setOnInsert: { userId, weekStart },
     },
@@ -155,11 +179,67 @@ export const upsertReview = async (
       improve: saved.improve ?? '',
       focusNext: saved.focusNext ?? '',
       goalTaskIds: saved.goalTaskIds ?? [],
+      goalSnapshots: (saved.goalSnapshots ?? []).map((g) => ({
+        taskId: g.taskId,
+        text: g.text,
+        isCompleted: g.isCompleted === true,
+      })),
     },
   };
 };
 
 /* ---------------- Weekly summary (actual records only) ---------------- */
+
+interface TaskLike {
+  isCompleted?: boolean;
+  createdAt?: Date | string | null;
+  completedAt?: Date | string | null;
+}
+
+/**
+ * Pure productivity counts for one Mon–Sun week from Plan task records.
+ * Shared by the live summary and the retention-cleanup snapshot writer.
+ * Legacy completed tasks without completedAt are flagged, never dated.
+ */
+export const computeWeekProductivity = (
+  tasks: TaskLike[],
+  weekStart: string,
+): {
+  createdInWeek: number;
+  completedInWeek: number;
+  pendingFromWeek: number;
+  completionRatePercent: number | null;
+  completionDataIncomplete: boolean;
+} => {
+  const weekEnd = shiftDays(weekStart, 6);
+  const inWeek = (dISO: string) => dISO >= weekStart && dISO <= weekEnd;
+  let createdInWeek = 0;
+  let completedInWeek = 0;
+  let pendingFromWeek = 0;
+  let completionDataIncomplete = false;
+  for (const t of tasks) {
+    const createdISO = t.createdAt ? dhakaDateOf(new Date(t.createdAt)) : null;
+    if (createdISO && inWeek(createdISO)) {
+      createdInWeek += 1;
+      if (!t.isCompleted) pendingFromWeek += 1;
+    }
+    if (t.completedAt) {
+      if (inWeek(dhakaDateOf(new Date(t.completedAt)))) completedInWeek += 1;
+    } else if (t.isCompleted) {
+      completionDataIncomplete = true;
+    }
+  }
+  return {
+    createdInWeek,
+    completedInWeek,
+    pendingFromWeek,
+    completionRatePercent:
+      createdInWeek > 0
+        ? Math.min(100, Math.round((completedInWeek / createdInWeek) * 100))
+        : null,
+    completionDataIncomplete,
+  };
+};
 
 export interface WeeklySummary {
   weekStart: string;
@@ -215,27 +295,26 @@ export const getWeeklySummary = async (
   const weekEnd = shiftDays(weekStart, 6);
   const inWeek = (dISO: string) => dISO >= weekStart && dISO <= weekEnd;
 
-  /* Productivity — Plan tasks by creation/completion instants (Dhaka dates). */
+  /* Productivity — Plan tasks by creation/completion instants (Dhaka dates).
+     A cleanup snapshot (taken before >10d-old completions were deleted)
+     wins over the live count so history never drops to zero. */
   const tasksDoc = await TasksModel.findOne({ userID: userId }).lean().exec();
   const tasks = tasksDoc?.tasks ?? [];
-  let createdInWeek = 0;
-  let completedInWeek = 0;
-  let pendingFromWeek = 0;
-  let completionDataIncomplete = false;
-  for (const t of tasks) {
-    const createdISO = t.createdAt ? dhakaDateOf(new Date(t.createdAt)) : null;
-    const wasCreated = createdISO ? inWeek(createdISO) : false;
-    if (wasCreated) {
-      createdInWeek += 1;
-      if (!t.isCompleted) pendingFromWeek += 1;
-    }
-    if (t.completedAt) {
-      if (inWeek(dhakaDateOf(new Date(t.completedAt)))) completedInWeek += 1;
-    } else if (t.isCompleted) {
-      // Completed before completedAt tracking existed — not counted above.
-      completionDataIncomplete = true;
-    }
-  }
+  const live = computeWeekProductivity(
+    tasks as unknown as TaskLike[],
+    weekStart,
+  );
+  const existingReview = await WeeklyReview.findOne({ userId, weekStart })
+    .select('productivitySnapshot')
+    .lean()
+    .exec();
+  const snap = existingReview?.productivitySnapshot ?? null;
+  const createdInWeek = snap ? snap.createdInWeek : live.createdInWeek;
+  const completedInWeek = snap ? snap.completedInWeek : live.completedInWeek;
+  const pendingFromWeek = snap ? snap.pendingFromWeek : live.pendingFromWeek;
+  const completionDataIncomplete = snap
+    ? snap.completionDataIncomplete === true
+    : live.completionDataIncomplete;
 
   /* Bank activity (clearly labelled; never presented as income/expenses). */
   const bankTxs = await BankTransaction.find({

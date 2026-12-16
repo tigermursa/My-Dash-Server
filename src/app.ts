@@ -29,6 +29,7 @@ import MyDutyRoutes from './app/modules/myDuty/myDuty.routes';
 import ScreenTimeRouter from './app/modules/screenTime/screenTime.route';
 import BankRouter from './app/modules/bank/bank.route';
 import WeeklyReviewRouter from './app/modules/weeklyReview/weeklyReview.route';
+import WeeklyReviewMaintenanceRouter from './app/modules/weeklyReview/weeklyReview.maintenance';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -116,6 +117,9 @@ app.use('/api/v20/bank', authenticateToken, requireApproved, blockDemoAccess, Ba
 // Weekly Review: private reflections + goal selections, token-derived
 // identity; demo blocked entirely (shared account must not store them).
 app.use('/api/v21/weekly-review', authenticateToken, requireApproved, blockDemoAccess, WeeklyReviewRouter);
+// Server-only maintenance (Vercel Cron): Bearer CRON_SECRET, no JWT.
+// Daily completed-task retention cleanup (see weeklyReview.cleanup.ts).
+app.use('/api/internal', WeeklyReviewMaintenanceRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

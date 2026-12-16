@@ -16,6 +16,28 @@ const WeeklyReviewSchema: Schema = new Schema<IWeeklyReview>(
         message: 'At most 3 goals may be selected',
       },
     },
+    productivitySnapshot: {
+      type: {
+        createdInWeek: { type: Number, required: true },
+        completedInWeek: { type: Number, required: true },
+        pendingFromWeek: { type: Number, required: true },
+        completionRatePercent: { type: Number, default: null },
+        completionDataIncomplete: { type: Boolean, default: false },
+        snapshotAt: { type: Date, required: true },
+      },
+      default: null,
+    },
+    goalSnapshots: {
+      type: [
+        {
+          _id: false,
+          taskId: { type: String, required: true },
+          text: { type: String, required: true },
+          isCompleted: { type: Boolean, default: false },
+        },
+      ],
+      default: [],
+    },
   },
   { timestamps: true },
 );
