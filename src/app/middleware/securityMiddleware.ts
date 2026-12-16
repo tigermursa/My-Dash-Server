@@ -8,13 +8,21 @@ import { NextFunction, Request, Response } from 'express';
  */
 export const normalizeOrigin = (value: string): string => {
   const trimmed = value.trim();
-  if (!trimmed) return '';
+  if (!trimmed || trimmed.toLowerCase() === 'null') return '';
   try {
     const url = new URL(trimmed);
-    return url.origin;
+    if (url.origin && url.origin !== 'null') {
+      return url.origin;
+    }
+    // Custom standard schemes (e.g. Electron's `app://my-dash`) report
+    // `url.origin === 'null'` in Node's WHATWG URL parser.
+    if (url.protocol && url.host) {
+      return `${url.protocol}//${url.host}`.toLowerCase();
+    }
   } catch {
-    return trimmed.replace(/\/+$/, '');
+    /* fall through */
   }
+  return trimmed.replace(/\/+$/, '');
 };
 
 /**
@@ -37,7 +45,9 @@ export const CORS_ORIGINS = [
   // Electron desktop renderer (custom standard scheme, see docs/ELECTRON_DESKTOP.md)
   'app://my-dash',
   ...PORTFOLIO_ORIGINS,
-].map(normalizeOrigin);
+]
+  .map(normalizeOrigin)
+  .filter(Boolean);
 
 /**
  * Baseline security headers for API responses (no helmet dependency).

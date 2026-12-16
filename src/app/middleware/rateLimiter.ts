@@ -22,10 +22,22 @@ export function createRateLimiter(options: {
     keyFn,
   } = options;
 
+  // Entries are kept per client key; prune expired ones periodically so a
+  // long-running process does not grow the map without bound.
+  let lastSweep = 0;
+  const sweep = (now: number) => {
+    if (now - lastSweep < Math.min(windowMs, 60_000)) return;
+    lastSweep = now;
+    for (const [key, entry] of store) {
+      if (now > entry.resetAt) store.delete(key);
+    }
+  };
+
   return (req: Request, res: Response, next: NextFunction): void => {
     const key =
       keyFn?.(req) || req.ip || req.socket.remoteAddress || 'unknown';
     const now = Date.now();
+    sweep(now);
     const existing = store.get(key);
 
     if (!existing || now > existing.resetAt) {

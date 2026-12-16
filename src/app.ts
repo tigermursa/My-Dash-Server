@@ -49,6 +49,9 @@ import { blockDemoAccess, blockDemoWrites } from './app/middleware/demoMiddlewar
 
 const app: Application = express();
 
+// Do not advertise the framework in responses (minor info disclosure).
+app.disable('x-powered-by');
+
 // Single reverse-proxy hop (Vercel) so req.ip / secure detection are correct
 app.set('trust proxy', 1);
 
