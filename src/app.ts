@@ -31,6 +31,7 @@ import BankRouter from './app/modules/bank/bank.route';
 import WeeklyReviewRouter from './app/modules/weeklyReview/weeklyReview.route';
 import WeeklyReviewMaintenanceRouter from './app/modules/weeklyReview/weeklyReview.maintenance';
 import PortfolioRouter from './app/modules/portfolio/portfolio.route';
+import YouTubeRouter from './app/modules/youtube/youtube.route';
 import {
   CORS_ORIGINS,
   csrfOriginGuard,
@@ -129,6 +130,9 @@ app.use('/api/internal', WeeklyReviewMaintenanceRouter);
 // different origin — see PORTFOLIO_ORIGINS in securityMiddleware); admin
 // routes inside the router enforce authenticateToken+approved+admin.
 app.use('/api/v22/portfolio', PortfolioRouter);
+// YouTube Watchlist: token-derived identity (no :userId param trust);
+// demo accounts are read-only (blockDemoWrites — GETs pass, writes 403).
+app.use('/api/v23/youtube', authenticateToken, requireApproved, blockDemoWrites, YouTubeRouter);
 
 // Root route for serving status page
 app.get('/', (_req: Request, res: Response) => {

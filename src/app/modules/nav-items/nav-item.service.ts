@@ -38,6 +38,12 @@ export const FEATURE_NAV_ITEMS = [
     href: '/weekly-review',
     group: 'Tracking',
   },
+  {
+    name: 'YouTube Watchlist',
+    icon: 'mdi:youtube',
+    href: '/youtube',
+    group: 'Tracking',
+  },
 ] as const;
 
 /**
